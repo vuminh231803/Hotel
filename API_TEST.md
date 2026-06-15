@@ -531,6 +531,40 @@ Expected Response 200:
 
 ---
 
+### D2. Check-In Booking (Admin)
+```
+PUT http://localhost:3002/api/admin/checkin/2
+Authorization: Bearer <admin_token>
+
+Expected Response 200:
+{
+  "success": true,
+  "message": "Check-in thành công"
+}
+```
+
+💡 Chỉ Admin mới được phép thao tác.
+💡 Booking phải có trạng thái `da_xac_nhan` hoặc `da_thanh_toan`.
+
+---
+
+### D3. Check-Out Booking (Admin)
+```
+PUT http://localhost:3002/api/admin/checkout/2
+Authorization: Bearer <admin_token>
+
+Expected Response 200:
+{
+  "success": true,
+  "message": "Check-out thành công"
+}
+```
+
+💡 Chỉ Admin mới được phép thao tác.
+💡 Booking phải đang ở trạng thái `dang_o`.
+
+---
+
 ### E. Thống Kê Doanh Thu
 ```
 GET http://localhost:3002/api/admin/doanh-thu

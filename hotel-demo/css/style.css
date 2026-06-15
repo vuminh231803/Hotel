@@ -1,0 +1,93 @@
+/* Global style */
+:root {
+  --primary: #0d6efd;
+  --secondary: #343a40;
+  --bg: #f8f9fa;
+  --card-bg: #ffffff;
+  --border: #e9ecef;
+}
+body {
+  background: var(--bg);
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+.navbar-brand {
+  font-weight: 700;
+}
+.hero {
+  background: linear-gradient(135deg, rgba(13,110,253,0.95), rgba(13,110,253,0.75)), url('https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=1600&q=80') center/cover no-repeat;
+  min-height: 52vh;
+  color: #fff;
+}
+.hero-overlay {
+  background: rgba(0, 0, 0, 0.35);
+  min-height: 52vh;
+}
+.hero h1 {
+  font-size: clamp(2.5rem, 4vw, 4rem);
+}
+.hero p {
+  font-size: 1.1rem;
+}
+.card-room {
+  border: 0;
+  border-radius: 1rem;
+  box-shadow: 0 18px 40px rgba(0,0,0,0.08);
+}
+.card-room img {
+  height: 220px;
+  object-fit: cover;
+  border-top-left-radius: 1rem;
+  border-top-right-radius: 1rem;
+}
+.room-badge {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+}
+.footer {
+  padding: 3rem 0;
+  background: #0d6efd;
+  color: #f8f9fa;
+}
+.footer a {
+  color: #f8f9fa;
+}
+.section-title {
+  margin-bottom: 1.75rem;
+}
+.form-card {
+  background: var(--card-bg);
+  border-radius: 1rem;
+  box-shadow: 0 12px 30px rgba(0,0,0,0.08);
+}
+.toast-container {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 1055;
+}
+.admin-sidebar {
+  min-height: 100vh;
+  background: #1f2937;
+}
+.admin-sidebar a {
+  color: #e2e8f0;
+}
+.admin-sidebar a.active,
+.admin-sidebar a:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+.admin-card {
+  border-radius: 1rem;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+}
+.admin-table th,
+.admin-table td {
+  vertical-align: middle;
+}
+@media (max-width: 992px) {
+  .hero {
+    min-height: 42vh;
+  }
+}

@@ -1,17 +1,10 @@
 const pool = require('../config/database');
 
-/**
- * Job tự động hủy các booking đã hết hạn thanh toán
- * Chạy định kỳ để kiểm tra và hủy booking
- * 
- * Quy tắc hủy:
- * - User thường: giữ phòng 15 phút, quá hạn sẽ auto hủy
- * - User VIP: giữ phòng 60 phút, quá hạn sẽ auto hủy
- */
+
 
 const autoCancelExpiredBookings = async () => {
   try {
-    console.log(`⏰ [${new Date().toISOString()}] Kiểm tra booking hết hạn...`);
+    console.log(` [${new Date().toISOString()}] Kiểm tra booking hết hạn...`);
 
     // Tìm các booking chưa thanh toán và đã quá hạn thời gian giữ phòng
     const expiredBookings = await pool.query(`
@@ -26,11 +19,11 @@ const autoCancelExpiredBookings = async () => {
     `);
 
     if (expiredBookings.rows.length === 0) {
-      console.log(`✅ Không có booking nào hết hạn`);
+      console.log(` Không có booking nào hết hạn`);
       return;
     }
 
-    console.log(`⚠️ Tìm thấy ${expiredBookings.rows.length} booking hết hạn. Đang hủy...`);
+    console.log(` Tìm thấy ${expiredBookings.rows.length} booking hết hạn. Đang hủy...`);
 
     // Hủy từng booking
     for (const booking of expiredBookings.rows) {

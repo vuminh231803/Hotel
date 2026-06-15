@@ -9,56 +9,62 @@ dotenv.config();
 const app = express();
 
 // ========== Import Jobs ==========
-// Import job auto-cancel expired bookings
 const { startAutoCancelJob } = require('./jobs/autoCancelExpiredBookings');
 
-// Middleware - xử lý request/response
-// Cho phép parse JSON từ request body
-app.use(express.json());
-// Cho phép Cross-Origin Resource Sharing (CORS)
+// ========== Middleware Toàn Cục ==========
 app.use(cors());
 
+// Log request để dễ dàng kiểm tra luồng chạy và debug
+app.use((req, res, next) => {
+  console.log('[REQ]', req.method, req.originalUrl); // Dùng originalUrl để log đầy đủ đường dẫn
+  next();
+});
+
+// Cơ chế lọc độc lập: Chỉ parse JSON cho các route thông thường. 
+// Riêng Stripe webhook đi qua dạng Buffer thô (Raw Body)
+app.use((req, res, next) => {
+  if (req.originalUrl === '/api/thanh-toan/webhook') {
+    return next();
+  }
+  return express.json()(req, res, next);
+});
+
 // ========== Import Routes ==========
-// Các route handler cho từng tính năng
 const authRoutes = require('./routes/authroutes');
 const phongRoutes = require('./routes/phongroutes');
 const datPhongRoutes = require('./routes/datphongroutes');
 const adminRoutes = require('./routes/adminroutes');
-const userRoutes = require('./routes/userroutes');       
+const userRoutes = require('./routes/userroutes');      
 const danhGiaRoutes = require('./routes/danhgiaroutes');
-const paymentRoutes = require('./routes/paymentroutes'); // Import payment routes
+const paymentRoutes = require('./routes/paymentroutes');
 
-// ========== Sử dụng Routes ==========
-// Đăng ký các route với prefix /api
+// ========== Sử dụng Routes với Cấu hình Prefix API ==========
 app.use('/api/auth', authRoutes);           // Xác thực người dùng
 app.use('/api/phong', phongRoutes);         // Quản lý phòng
 app.use('/api/dat-phong', datPhongRoutes);  // Đặt/hủy phòng
-app.use('/api/admin', adminRoutes);         // Chức năng admin
+app.use('/api/admin', adminRoutes);         // Chức năng quản trị hệ thống (Admin)
 app.use('/api/users', userRoutes);          // Quản lý người dùng
 app.use('/api/danh-gia', danhGiaRoutes);    // Đánh giá phòng
-app.use('/api/thanh-toan', paymentRoutes);  // Thanh toán
+app.use('/api/thanh-toan', paymentRoutes);  // Hóa đơn & Cổng thanh toán
 
 // ========== Test Server ==========
-// Route kiểm tra server chạy bình thường
 app.get('/', (req, res) => {
   res.send('Server backend quản lý đặt phòng khách sạn đang chạy!');
 });
 
-// ========== Error Handler ==========
-// Middleware xử lý lỗi 404 - route không tìm thấy
+// ========== Middleware xử lý lỗi 404 ==========
 app.use((req, res) => {
   res.status(404).json({ 
     success: false, 
-    message: 'Route không tồn tại' 
+    message: 'Đường dẫn (Route) không tồn tại trên hệ thống. Vui lòng kiểm tra lại URL hoặc Method!' 
   });
 });
 
 // ========== Khởi động Server ==========
-// Lấy PORT từ biến môi trường hoặc dùng port 3002 mặc định
-const PORT = process.env.PORT || 3002;
+const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-  console.log(`✅ Server chạy tại http://localhost:${PORT}`);
+  console.log(`🚀 Server chạy tại http://localhost:${PORT}`);
   
-  // Khởi động job auto-cancel expired bookings
+  // Khởi động job tự động hủy các phòng hết hạn thanh toán cọc
   startAutoCancelJob();
 });

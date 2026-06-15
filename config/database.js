@@ -25,7 +25,7 @@ const pool = new Pool({
  * In ra console để xác nhận kết nối ok
  */
 pool.on('connect', () => {
-  console.log('✅ Kết nối database thành công');
+  console.log(' Kết nối database thành công');
 });
 
 /**
@@ -33,19 +33,8 @@ pool.on('connect', () => {
  * In ra lỗi để giúp debug
  */
 pool.on('error', (err) => {
-  console.error('❌ Lỗi kết nối database:', err.message);
+  console.error(' Lỗi kết nối database:', err.message);
 });
 
 // Xuất pool để sử dụng trong các file khác
 module.exports = pool;
-
-// Ensure necessary columns exist (simple migration)
-// Thêm cột `thoi_gian_het_hang` cho bảng `dat_phong` nếu chưa có
-pool.query("ALTER TABLE dat_phong ADD COLUMN IF NOT EXISTS thoi_gian_het_hang TIMESTAMP;")
-  .then(() => {
-    console.log('✅ Migration: column thoi_gian_het_hang checked/created');
-  })
-  .catch((err) => {
-    // Không dừng server nếu migration thất bại, chỉ log để debug
-    console.warn('⚠️ Migration warning:', err.message);
-  });

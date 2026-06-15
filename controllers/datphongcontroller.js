@@ -59,12 +59,12 @@ const datPhong = async (req, res) => {
 
     const { loai } = roomResult.rows[0];
 
-    // Kiểm tra quyền đặt phòng cao cấp - chỉ thành viên VIP mới được đặt phòng cao cấp
-    if (loai === 'cao_cap' && req.user.hang_thanh_vien !== 'vip') {
+    // Kiểm tra quyền đặt phòng VIP - chỉ thành viên VIP mới được đặt phòng loại vip
+    if (loai === 'vip' && req.user.hang_thanh_vien !== 'vip') {
       await client.query('ROLLBACK');
       return res.status(403).json({ 
         success: false, 
-        message: 'Chỉ thành viên VIP mới được đặt phòng cao cấp (Suite, Presidential, Luxury)' 
+        message: 'Chỉ thành viên VIP mới được đặt phòng VIP' 
       });
     }
     
@@ -72,7 +72,7 @@ const datPhong = async (req, res) => {
     const currentBookingsResult = await client.query(
       `SELECT COUNT(*) as count FROM dat_phong 
        WHERE nguoi_dung_id = $1 
-       AND trang_thai NOT IN ('da_huy')
+       AND trang_thai NOT IN ('da_huy', 'hoan_thanh')
        AND ngay_tra > NOW()`,
       [req.user.id]
     );
@@ -92,7 +92,7 @@ const datPhong = async (req, res) => {
     const overlapResult = await client.query(`
       SELECT id FROM dat_phong 
       WHERE phong_id = $1 
-        AND trang_thai NOT IN ('da_huy')
+        AND trang_thai NOT IN ('da_huy', 'hoan_thanh')
         AND ngay_nhan <= $3 
         AND ngay_tra >= $2
     `, [phong_id, ngay_nhan, ngay_tra]);
@@ -123,11 +123,11 @@ const datPhong = async (req, res) => {
     // Trả về response thành công
     res.status(201).json({ 
       success: true, 
-      message: 'Đặt phòng thành công', 
+      message: 'Đặt phòng thành công, vui lòng thanh toán tiền cọc', 
       booking_id: bookingResult.rows[0].id,
       ngay_tao: bookingResult.rows[0].ngay_tao,
       thoi_gian_het_han: bookingResult.rows[0].thoi_gian_het_han,
-      thong_bao: `Bạn có ${hoaDonExpireMinutes} phút để thanh toán, sau đó đơn sẽ tự động hủy nếu chưa thanh toán`
+      thong_bao: `Bạn có ${hoaDonExpireMinutes} phút để thanh toán tiền cọc phòng, sau đó đơn sẽ tự động hủy nếu chưa thanh toán`
     });
 
   } catch (err) {
@@ -151,52 +151,90 @@ const datPhong = async (req, res) => {
  * @param {Object} res - Response object
  */
 const huyDatPhong = async (req, res) => {
+  const client = await pool.connect();
+  let transactionStarted = false;
+
   try {
     const { id } = req.params; // Lấy booking id từ URL params
     const user_id = req.user.id; // Lấy user_id từ token JWT
 
-    // Kiểm tra booking tồn tại và thuộc về user hiện tại
-    const bookingCheck = await pool.query(
-      `SELECT trang_thai FROM dat_phong WHERE id = $1 AND nguoi_dung_id = $2`,
+    await client.query('BEGIN');
+    transactionStarted = true;
+
+    // 1. Kiểm tra booking tồn tại, thuộc về user và thực hiện khóa dòng (FOR UPDATE) để bảo mật
+    const bookingCheck = await client.query(
+      `SELECT trang_thai FROM dat_phong WHERE id = $1 AND nguoi_dung_id = $2 FOR UPDATE`,
       [id, user_id]
     );
 
     // Nếu booking không tồn tại hoặc không thuộc user, từ chối
     if (bookingCheck.rows.length === 0) {
+      await client.query('ROLLBACK');
+      transactionStarted = false;
       return res.status(404).json({ 
         success: false, 
-        message: 'Không tìm thấy đơn đặt phòng hoặc bạn không có quyền hủy' 
+        message: 'Không tìm thấy đơn đặt phòng hoặc bạn không có quyền hủy đơn này' 
       });
     }
 
-    // Kiểm tra trạng thái booking - không thể hủy nếu đã check-in
     const trangThai = bookingCheck.rows[0].trang_thai;
-    if (trangThai === 'dang_o' || trangThai === 'da_huy') {
+
+    // 2. Kiểm tra ràng buộc trạng thái - Không thể hủy nếu đã check-in, đã checkout hoặc đã hủy trước đó
+    // (Cập nhật các trạng thái mới: 'da_check_in', 'da_check_out', 'hoan_thanh', 'dang_o')
+    if (['da_check_in', 'da_check_out', 'hoan_thanh', 'dang_o', 'da_huy'].includes(trangThai)) {
+      await client.query('ROLLBACK');
+      transactionStarted = false;
       return res.status(400).json({ 
         success: false, 
-        message: `Không thể hủy booking có trạng thái: ${trangThai}` 
+        message: `Không thể hủy đơn đặt phòng đang ở trạng thái: ${trangThai}` 
       });
     }
 
-    // Cập nhật trạng thái booking thành "đã hủy"
-    await pool.query(
-      `UPDATE dat_phong SET trang_thai = 'da_huy' 
+    let messagePhanHoi = 'Hủy đặt phòng thành công.';
+
+    // 3. Nghiệp vụ Đồ Án: Xử lý phạt tịch thu tiền cọc nếu đơn phòng đã cọc thành công 30%
+    if (trangThai === 'da_dat_coc') {
+      // Cập nhật thông tin ghi chú hóa đơn cọc trong DB để phục vụ kế toán, thống kê
+      await client.query(
+        `UPDATE thanh_toan 
+         SET ghi_chu = 'Khách chủ động hủy phòng - Tịch thu 30% tiền cọc giữ phòng theo quy định' 
+         WHERE booking_id = $1 AND loai_thanh_toan = 'dat_coc_30'`,
+        [id]
+      );
+      
+      messagePhanHoi = 'Hủy đặt phòng thành công. Khoản thanh toán đặt cọc đợt 1 (30%) không được hoàn lại theo quy định của khách sạn!';
+    }
+
+    // 4. Cập nhật trạng thái booking thành "đã hủy"
+    await client.query(
+      `UPDATE dat_phong 
+       SET trang_thai = 'da_huy', ngay_cap_nhat = NOW() 
        WHERE id = $1 AND nguoi_dung_id = $2`,
       [id, user_id]
     );
 
+    await client.query('COMMIT');
+    transactionStarted = false;
+
     res.json({ 
       success: true, 
-      message: 'Hủy đặt phòng thành công' 
+      message: messagePhanHoi 
     });
+
   } catch (err) {
+    if (transactionStarted) {
+      try { await client.query('ROLLBACK'); } catch (e) { /* no-op */ }
+    }
     console.error('Lỗi khi hủy đặt phòng:', err.message);
     res.status(500).json({ 
       success: false, 
       error: err.message 
     });
+  } finally {
+    client.release();
   }
 };
+
 
 /**
  * Lấy danh sách các đơn đặt phòng của user hiện tại

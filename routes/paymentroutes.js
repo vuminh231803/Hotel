@@ -6,23 +6,26 @@ const {
   thanhToan, 
   layLichSuThanhToan, 
   layChiTietThanhToan, 
-  huyThanhToan,
-  thongKeDoanhThu 
+  layTatCaThanhToan,
+  capNhatThanhToan,
+  thongKeDoanhThu,
+  handleStripeWebhook
 } = require('../controllers/paymentcontroller');
 
+
 // Route thanh toán - user cần đăng nhập
-router.post('/thanh-toan', checkAuth, thanhToan);
-
-// Route lấy lịch sử thanh toán của user - user cần đăng nhập
+// POST /api/thanh-toan
+router.post('/', checkAuth, thanhToan);
 router.get('/lich-su', checkAuth, layLichSuThanhToan);
-
-// Route lấy chi tiết thanh toán - user cần đăng nhập
-router.get('/:id', checkAuth, layChiTietThanhToan);
-
-// Route hủy thanh toán - user cần đăng nhập
-router.delete('/:id', checkAuth, huyThanhToan);
-
-// Route thống kê doanh thu - chỉ admin mới được truy cập
+router.get('/my', checkAuth, layLichSuThanhToan);
+router.get('/tat-ca', checkAuth, checkAdmin, layTatCaThanhToan);
+router.get('/', checkAuth, checkAdmin, layTatCaThanhToan);
+router.put('/:id', checkAuth, checkAdmin, capNhatThanhToan);
 router.get('/thong-ke/doanh-thu', checkAuth, checkAdmin, thongKeDoanhThu);
-
+router.get('/:id', checkAuth, layChiTietThanhToan);
+router.post(
+  '/webhook',
+  express.raw({ type: 'application/json' }),
+  handleStripeWebhook
+);
 module.exports = router;

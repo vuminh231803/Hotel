@@ -14,7 +14,7 @@ const layDanhSachPhong = async (req, res) => {
     let query = 'SELECT * FROM phong';
     let params = [];
     
-    // Nếu user không phải VIP, chỉ hiển thị phòng thường (không hiển thị phòng cao cấp)
+    // Nếu user không phải VIP, chỉ hiển thị phòng thường 
     if (!isVIP) {
       query += " WHERE loai != 'vip'";
     }
@@ -220,7 +220,6 @@ const xoaPhong = async (req, res) => {
 const layPhongTrong = async (req, res) => {
   // Lấy ngày nhận và ngày trả từ query params
   const { ngay_nhan, ngay_tra } = req.query;
-
   // Kiểm tra ngày nhận và ngày trả
   if (!ngay_nhan || !ngay_tra) {
     return res.status(400).json({ 
@@ -239,7 +238,7 @@ const layPhongTrong = async (req, res) => {
       SELECT * FROM phong 
       WHERE id NOT IN (
         SELECT phong_id FROM dat_phong 
-        WHERE trang_thai NOT IN ('da_huy') 
+        WHERE trang_thai NOT IN ('da_huy', 'hoan_thanh') 
           AND ngay_tra >= $1 
           AND ngay_nhan <= $2
       )
@@ -269,11 +268,31 @@ const layPhongTrong = async (req, res) => {
   }
 };
 
+/**
+ * Lấy thông tin chi tiết một phòng
+ * @param {Object} req - Request object
+ * @param {Object} res - Response object
+ */
+const layChiTietPhong = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const result = await pool.query('SELECT * FROM phong WHERE id = $1', [id]);
+    if (result.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy phòng' });
+    }
+    res.json({ success: true, data: result.rows[0] });
+  } catch (err) {
+    console.error('Lỗi lấy chi tiết phòng:', err.message);
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
 // Xuất các hàm để sử dụng trong routes
 module.exports = { 
   layDanhSachPhong, 
   themPhong, 
   suaPhong, 
   xoaPhong, 
-  layPhongTrong 
+  layPhongTrong,
+  layChiTietPhong 
 };

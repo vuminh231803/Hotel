@@ -37,6 +37,21 @@ const danhGiaPhong = async (req, res) => {
       });
     }
 
+    // Chỉ cho phép user đã từng đặt phòng này (không tính booking đã bị hủy) đánh giá
+    const bookingCheck = await pool.query(
+      `SELECT id FROM dat_phong 
+       WHERE nguoi_dung_id = $1 
+         AND phong_id = $2 
+         AND trang_thai NOT IN ('da_huy')`,
+      [user_id, phong_id]
+    );
+    if (bookingCheck.rows.length === 0) {
+      return res.status(403).json({
+        success: false,
+        message: 'Chỉ user đã đặt phòng này mới được đánh giá'
+      });
+    }
+
     // Thêm đánh giá vào database
     const result = await pool.query(
       `INSERT INTO danh_gia (nguoi_dung_id, phong_id, so_sao, binh_luan) 
